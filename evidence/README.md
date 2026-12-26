@@ -1,5 +1,16 @@
 # Evidence and supporting records
 
+## Harbor preparation compatibility
+
+The same Dockerfile appeared in two recipe versions with incompatible runners.
+Preparation built the images, then the newer runner refused Harbor 0.25.0.
+The updated command rejected both that archive and the wrong interpreter
+before staging. The retained 0.4.0 recipes reproduced the original two-turn
+file-arrival task, including its prompts, developer instruction, verifier and
+grading inputs. Image identities were checked for each preparation.
+The Docker reference control checks input delivery only. No expert response
+or answer-quality score was generated.
+
 ## v2.1.1 release preparation — 2026-11-17
 
 The release candidate distributes accepted source PR #32 at version 2.1.1.

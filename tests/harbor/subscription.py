@@ -6,6 +6,7 @@ response quality still requires review against the unchanged case criteria.
 """
 import argparse
 import hashlib
+import importlib.metadata
 import json
 from pathlib import Path
 import re
@@ -14,6 +15,31 @@ import subprocess
 
 import suite
 from evaluation import extract_response, validate_grade
+
+
+RECIPE_MANIFEST_SHA256 = '99348e11eee138076543cc90112b8e4cfb24e81c1ee17ec99809febb6441003e'
+
+
+def check_preparation_inputs(recipes):
+    """Check new preparations only. Older evidence keeps its own runner identity."""
+    try:
+        version = importlib.metadata.version('harbor')
+    except importlib.metadata.PackageNotFoundError:
+        version = None
+    if version != '0.25.0':
+        raise ValueError('Run prepare with the selected Harbor 0.25.0 Python interpreter.')
+    manifest = recipes / 'manifest.json'
+    data = manifest.read_bytes() if (not recipes.is_symlink() and not manifest.is_symlink()
+                                     and manifest.is_file()) else b''
+    if suite.digest(data) != RECIPE_MANIFEST_SHA256:
+        raise ValueError('Restore the reviewed Harbor plugin 0.4.0 recipes outside the plugin cache.')
+    root = recipes.resolve()
+    for name, digest in json.loads(data).items():
+        path = recipes / name
+        if (path.is_symlink() or not path.is_file()
+                or path.resolve() != root / name
+                or suite.digest(path.read_bytes()) != digest):
+            raise ValueError('Missing, linked or altered recipe file: ' + name)
 
 
 def task_files(task):
@@ -242,6 +268,7 @@ def main():
     commands.add_parser("inventory")
     args = parser.parse_args()
     if args.command == 'prepare':
+        check_preparation_inputs(args.recipes)
         prepare(args.case, args.output, args.recipes, cases_directory=args.cases_directory, instruction_file=args.instruction_file)
     elif args.command == 'collect': collect(args.prepared, args.run, args.output)
     elif args.command == 'review': review(args.packet, args.grade, args.output)
