@@ -2,6 +2,13 @@
 
 <a id="current-focus-and-status"></a>
 
+## Harbor compatibility
+
+The [preparation command](../tests/harbor/subscription.md) checks the selected
+interpreter and retained recipes before Docker builds. The
+[compatibility check](../evidence/README.md#harbor-preparation-compatibility)
+covers this local change. Expert content and published exports are unchanged.
+
 ## v2.1.1 release — 17 November 2026
 
 [D087](decisions.md#d087--2026-11-17-release-expert-roles-v211) authorizes the

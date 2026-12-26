@@ -12,19 +12,24 @@ The input verifier reuses `evaluation.structural_check`. Its original
 `inputs_valid` reward is retained; the shared runner also receives binary
 `reward` for this same input-fidelity result. Neither grades answer quality.
 
-Extract the validated recipe archive into new staging outside Git. Use its
-selected interpreter as `HARBOR_PYTHON`, extracted directory as `RECIPES`, a new
+Keep the reviewed [0.4.0 recipe archive](https://github.com/shpoont/codex-marketplace/blob/a3b2d34ec57a7fef5b8abf068d087921d77cbf2e/plugins/harbor/skills/harbor-agent-testing/assets/validated-recipes.zip)
+outside Git and the plugin cache. Verify its SHA-256 before extraction into an
+empty directory, `0731e736cf85e469ea2951a496bfc8e5a27ef5e8dbeb58b05bafa321aa84ed7b`.
+The preparation command checks the selected Python's Harbor version and the
+original manifest and files before building images. A global plugin update
+does not change these inputs. Use the Harbor 0.25.0 interpreter as
+`HARBOR_PYTHON`, the extracted directory as `RECIPES`, a new
 evidence directory as `WORK`, and its pinned official egress-controller image
 as `EGRESS_IMAGE`. Retain the project's existing inference-host allowlist; the
 qualified controller still permits DNS/ICMP, so this is not complete egress
 isolation. No home, live-repository or Docker-socket mount is used.
 
 ```sh
-"$HARBOR_PYTHON" tests/harbor/suite.py prepare \
+"$HARBOR_PYTHON" -B tests/harbor/suite.py prepare \
   --case fowler-missing-decision --recipes "$RECIPES" \
   --output "$WORK/prepared"
 
-"$HARBOR_PYTHON" "$RECIPES/tooling/run_docker_case.py" \
+"$HARBOR_PYTHON" -B "$RECIPES/tooling/run_docker_case.py" \
   --task "$WORK/prepared/task" --output "$WORK/run-01" \
   --name expert-missing --model openai/gpt-6.1-sol --effort high \
   --resume-trajectory --egress-image "$EGRESS_IMAGE" \

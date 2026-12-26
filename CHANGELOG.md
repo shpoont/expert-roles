@@ -5,6 +5,10 @@ Record meaningful changes by version under the
 
 ## Unreleased
 
+- Check the reviewed recipe files and Harbor 0.25.0 interpreter before
+  building expert evaluation images. Existing runs retain their recorded
+  runner identities and grading rules.
+
 ## v2.1.1 — 2026-11-17
 
 Correct the portrait workflow and add Tamara Munzner's credited studio portrait.

@@ -4,10 +4,75 @@ import sys
 import unittest
 import tempfile
 import json
+from importlib.metadata import PackageNotFoundError
 from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).parent / 'harbor'))
 import subscription
 import suite
+
+
+class RecipeCompatibilityTests(unittest.TestCase):
+    def setUp(self):
+        private = tempfile.TemporaryDirectory()
+        self.addCleanup(private.cleanup)
+        root = Path(private.name)
+        self.output = root / 'prepared'
+        self.recipes = root / 'recipes'
+        self.runner = self.recipes / 'tooling/run_docker_case.py'
+        self.runner.parent.mkdir(parents=True)
+        self.runner.write_bytes(b'original')
+        self.helper = self.runner.with_name('artifact_receipt.py')
+        self.helper.write_bytes(b'original receipt')
+        self.base = self.recipes / 'examples/docker-codex-i01/environment/Dockerfile'
+        self.base.parent.mkdir(parents=True)
+        self.base.write_text('COPY --chown=node:node project/ /app/project/')
+        self.manifest = self.recipes / 'manifest.json'
+        self.manifest.write_text(json.dumps({
+            p.relative_to(self.recipes).as_posix(): suite.digest(p.read_bytes())
+            for p in (self.runner, self.helper, self.base)
+        }))
+        self.pin = suite.digest(self.manifest.read_bytes())
+        self.argv = ['suite.py', 'prepare', '--case', 'huyen-unavailable-evidence',
+                     '--output', str(self.output), '--recipes', str(self.recipes)]
+
+    def rejected(self, reason):
+        with patch.object(sys, 'argv', self.argv), patch.object(subscription.subprocess, 'run') as build:
+            build.return_value.stdout = 'sha256:' + 'a' * 64
+            with self.assertRaisesRegex(ValueError, reason):
+                subscription.main()
+            build.assert_not_called()
+        self.assertFalse(self.output.exists())
+
+    def test_wrong_archive_with_same_dockerfile_stops_before_build(self):
+        with patch('importlib.metadata.version', return_value='0.25.0'):
+            self.rejected('0.4.0')
+
+    def test_missing_and_wrong_harbor_stop_before_build(self):
+        with patch.object(subscription, 'RECIPE_MANIFEST_SHA256', self.pin, create=True):
+            with patch('importlib.metadata.version', return_value='0.28.0'):
+                self.rejected('0.25.0')
+            with patch('importlib.metadata.version', side_effect=PackageNotFoundError('harbor')):
+                self.rejected('0.25.0')
+
+    def test_altered_dependency_or_redirected_runner_never_starts_docker(self):
+        with patch.object(subscription, 'RECIPE_MANIFEST_SHA256', self.pin, create=True), \
+                patch('importlib.metadata.version', return_value='0.25.0'):
+            self.helper.write_bytes(b'changed')
+            self.rejected('artifact_receipt.py')
+            self.helper.write_bytes(b'original receipt')
+            original = self.runner.rename(self.recipes.parent / 'other')
+            self.runner.symlink_to(original)
+            self.rejected('run_docker_case.py')
+
+    def test_qualified_preparation_still_freezes_the_executed_runner(self):
+        with patch.object(subscription, 'RECIPE_MANIFEST_SHA256', self.pin, create=True), \
+                patch('importlib.metadata.version', return_value='0.25.0'), \
+                patch.object(sys, 'argv', self.argv), patch.object(subscription.subprocess, 'run') as build:
+            build.return_value.stdout = 'sha256:' + 'a' * 64
+            subscription.main()
+        self.assertEqual(build.call_count, 3)
+        snapshot = suite.read_json(self.output / 'manifest.json')
+        self.assertEqual(snapshot['recipe_runner_sha256'], suite.digest(b'original'))
 
 
 class RecipeAdapterTests(unittest.TestCase):
